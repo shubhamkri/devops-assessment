@@ -1,0 +1,18 @@
+# Checkov IaC scanning. Every skip carries a justification.
+framework:
+  - terraform
+download-external-modules: false
+soft-fail: false
+skip-check:
+  # Community modules are scanned upstream; we scan our own code + their usage.
+  - CKV_TF_1   # "module sources should use a commit hash": registry modules are version-pinned
+  # S3 access logging for the Loki/state buckets would need a separate log bucket;
+  # CloudTrail data events cover access auditing in this design.
+  - CKV_AWS_18
+  - CKV2_AWS_62 # S3 event notifications not required for state/log buckets
+  - CKV_AWS_144 # cross-region replication: out of scope (single-region design, documented)
+  - CKV2_AWS_57 # alertmanager secret holds a Slack webhook; cannot be auto-rotated (RDS secret IS rotated by RDS)
+  - CKV_AWS_192 # Log4j protection comes from AWSManagedRulesKnownBadInputsRuleSet (added via dynamic block Checkov cannot evaluate)
+  - CKV_AWS_394 # AZ list is sliced to a fixed az_count, so new AZs never change the result
+  - CKV_AWS_274 # terraform-apply role: broad by design but only assumable from approved GitHub Environments on main;
+                #   use apply_permissions_boundary_arn / narrower apply_policy_arns in a real organisation (see README)

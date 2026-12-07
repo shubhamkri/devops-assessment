@@ -1,0 +1,32 @@
+environment: dev
+logLevel: DEBUG
+replicaCount: 2
+
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 4
+
+ingress:
+  enabled: true
+  host: app.dev.example.com
+  tls: true
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:111111111111:certificate/dev-cert-id
+    alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:ap-south-1:111111111111:regional/webacl/devops-assessment-dev-alb/id
+
+database:
+  host: devops-assessment-dev.xxxxxxxx.ap-south-1.rds.amazonaws.com
+
+externalSecret:
+  enabled: true
+  remoteKey: arn:aws:secretsmanager:ap-south-1:111111111111:secret:rds!db-dev
+
+networkPolicy:
+  ingressCIDRs: ["10.10.0.0/16"]
+  egressCIDRs: ["10.10.0.0/16"]

@@ -1,0 +1,9 @@
+apiVersion: v2
+name: sample-app
+description: Sample FastAPI service with production defaults (HPA, PDB, NetworkPolicy, ServiceMonitor, ExternalSecret)
+type: application
+version: 0.1.0        # chart version - bump on template changes
+appVersion: "0.1.0"   # default image tag; CI overrides with the commit SHA / digest
+kubeVersion: ">=1.29.0-0"
+maintainers:
+  - name: platform-team

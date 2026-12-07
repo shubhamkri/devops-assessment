@@ -1,0 +1,157 @@
+# kube-prometheus-stack - base values for EKS (dev/prod)
+# Chart: prometheus-community/kube-prometheus-stack
+
+crds:
+  enabled: true
+
+defaultRules:
+  create: true          # ~150 battle-tested alerts (node, kubelet, pods, etcd...)
+  rules:
+    etcd: false         # control plane is managed by EKS
+    kubeSchedulerAlerting: false
+    kubeControllerManager: false
+
+kubeEtcd:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeControllerManager:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    replicas: 2                      # HA pair; Alertmanager de-duplicates
+    retention: 15d
+    retentionSize: 45GB
+    scrapeInterval: 30s
+    # Pick up ServiceMonitors / PrometheusRules from every namespace,
+    # not only ones labelled with this Helm release.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    externalLabels:
+      cluster: CLUSTER_NAME          # replaced by scripts/install-platform.sh
+    resources:
+      requests:
+        cpu: 500m
+        memory: 2Gi
+      limits:
+        memory: 4Gi
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 50Gi
+    securityContext:
+      runAsNonRoot: true
+      runAsUser: 1000
+      fsGroup: 2000
+      seccompProfile:
+        type: RuntimeDefault
+
+alertmanager:
+  alertmanagerSpec:
+    replicas: 2
+    # Synced from AWS Secrets Manager by monitoring/alertmanager-externalsecret.yaml
+    secrets:
+      - alertmanager-notifications
+    storage:
+      volumeClaimTemplate:
+        spec:
+          storageClassName: gp3
+          accessModes: ["ReadWriteOnce"]
+          resources:
+            requests:
+              storage: 5Gi
+  config:
+    global:
+      resolve_timeout: 5m
+    route:
+      receiver: slack-warnings
+      group_by: ["alertname", "namespace", "severity"]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 4h
+      routes:
+        - receiver: "null"
+          matchers: ['alertname = "Watchdog"']        # dead-man's switch, wire to an external heartbeat
+        - receiver: "null"
+          matchers: ['alertname = "InfoInhibitor"']
+        - receiver: slack-critical
+          matchers: ['severity = "critical"']
+          repeat_interval: 1h
+          continue: false
+    inhibit_rules:
+      # A critical alert silences the matching warning
+      - source_matchers: ['severity = "critical"']
+        target_matchers: ['severity = "warning"']
+        equal: ["alertname", "namespace"]
+    receivers:
+      - name: "null"
+      - name: slack-warnings
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-notifications/slack_webhook_url
+            channel: "#alerts-warning"
+            send_resolved: true
+            title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+            text: >-
+              {{ range .Alerts }}*{{ .Annotations.summary }}*
+              {{ .Annotations.description }}
+              Runbook: {{ .Annotations.runbook_url }}
+              {{ end }}
+      - name: slack-critical
+        slack_configs:
+          - api_url_file: /etc/alertmanager/secrets/alertmanager-notifications/slack_webhook_url
+            channel: "#alerts-critical"
+            send_resolved: true
+            title: '[{{ .Status | toUpper }}] {{ .CommonLabels.alertname }}'
+            text: >-
+              {{ range .Alerts }}*{{ .Annotations.summary }}*
+              {{ .Annotations.description }}
+              Runbook: {{ .Annotations.runbook_url }}
+              {{ end }}
+        # In a real on-call setup, add pagerduty_configs here with
+        # routing_key_file pointing at the same mounted secret.
+
+grafana:
+  replicas: 1
+  admin:
+    existingSecret: grafana-admin          # created from Secrets Manager / by install script
+    userKey: admin-user
+    passwordKey: admin-password
+  persistence:
+    enabled: true
+    storageClassName: gp3
+    size: 10Gi
+  sidecar:
+    dashboards:
+      enabled: true
+      label: grafana_dashboard
+      searchNamespace: ALL
+    datasources:
+      enabled: true
+  additionalDataSources:
+    - name: Loki
+      type: loki
+      uid: loki
+      url: http://loki-gateway.monitoring.svc.cluster.local
+      access: proxy
+      jsonData:
+        maxLines: 1000
+  grafana.ini:
+    auth.anonymous:
+      enabled: false
+    users:
+      allow_sign_up: false
+  # Exposed only internally; reach it via SSO-protected internal ALB or port-forward
+  ingress:
+    enabled: false
+
+prometheus-node-exporter:
+  hostRootFsMount:
+    enabled: true

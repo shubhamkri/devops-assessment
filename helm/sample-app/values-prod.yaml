@@ -1,0 +1,49 @@
+environment: prod
+logLevel: INFO
+replicaCount: 3
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+autoscaling:
+  minReplicas: 3
+  maxReplicas: 20
+
+podDisruptionBudget:
+  maxUnavailable: null
+  minAvailable: 2
+
+ingress:
+  enabled: true
+  host: app.example.com
+  tls: true
+  annotations:
+    alb.ingress.kubernetes.io/scheme: internet-facing
+    alb.ingress.kubernetes.io/target-type: ip
+    alb.ingress.kubernetes.io/listen-ports: '[{"HTTP":80},{"HTTPS":443}]'
+    alb.ingress.kubernetes.io/ssl-redirect: "443"
+    alb.ingress.kubernetes.io/ssl-policy: ELBSecurityPolicy-TLS13-1-2-2021-06
+    alb.ingress.kubernetes.io/healthcheck-path: /readyz
+    alb.ingress.kubernetes.io/certificate-arn: arn:aws:acm:ap-south-1:111111111111:certificate/prod-cert-id
+    alb.ingress.kubernetes.io/wafv2-acl-arn: arn:aws:wafv2:ap-south-1:111111111111:regional/webacl/devops-assessment-prod-alb/id
+    alb.ingress.kubernetes.io/load-balancer-attributes: deletion_protection.enabled=true,routing.http.drop_invalid_header_fields.enabled=true
+
+database:
+  host: devops-assessment-prod.xxxxxxxx.ap-south-1.rds.amazonaws.com
+
+externalSecret:
+  enabled: true
+  remoteKey: arn:aws:secretsmanager:ap-south-1:111111111111:secret:rds!db-prod
+
+networkPolicy:
+  ingressCIDRs: ["10.20.0.0/16"]
+  egressCIDRs: ["10.20.0.0/16"]
+
+metrics:
+  prometheusRule:
+    errorRateThreshold: 0.01
+    latencyP95ThresholdSeconds: 0.3

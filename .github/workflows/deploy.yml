@@ -1,0 +1,86 @@
+# Reusable deployment job: one code path for every environment.
+name: Deploy
+
+on:
+  workflow_call:
+    inputs:
+      environment: { type: string, required: true }
+      image: { type: string, required: true }
+      digest: { type: string, required: true }
+      tag: { type: string, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: helm upgrade (${{ inputs.environment }})
+    # prod API endpoint is IP-restricted: use a self-hosted runner inside the
+    # VPC there by setting the PROD runner label as an environment variable.
+    runs-on: ${{ vars.RUNNER_LABEL || 'ubuntu-latest' }}
+    # Environment protection rules: dev = main only; prod = main only + required reviewers
+    environment:
+      name: ${{ inputs.environment }}
+      url: https://${{ vars.APP_HOST }}
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      RELEASE: sample-app
+      NAMESPACE: sample-app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - uses: azure/setup-helm@2f5e7bc67f1f9972ab16657bb795f36d8f04de0e # v5.1.0
+
+      - uses: aws-actions/amazon-ecr-login@333ae0114d9847e582ad37cfaaab7995fef8d9df # v2.2.0
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Verify image signature before deploying
+        run: |
+          cosign verify "${{ inputs.image }}@${{ inputs.digest }}" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-identity "https://github.com/${{ github.repository }}/.github/workflows/cd.yml@refs/heads/main"
+
+      - name: kubeconfig
+        run: aws eks update-kubeconfig --region "${{ vars.AWS_REGION }}" --name "${{ vars.EKS_CLUSTER_NAME }}"
+
+      - name: helm upgrade
+        run: |
+          helm upgrade --install "$RELEASE" helm/sample-app \
+            --namespace "$NAMESPACE" \
+            -f helm/sample-app/values-${{ inputs.environment }}.yaml \
+            --set image.repository="${{ inputs.image }}" \
+            --set image.tag="${{ inputs.tag }}" \
+            --set image.digest="${{ inputs.digest }}" \
+            --rollback-on-failure --wait --timeout 10m \
+            --history-max 10
+
+      - name: helm test (in-cluster readiness check)
+        run: helm test "$RELEASE" -n "$NAMESPACE" --logs --timeout 2m
+
+      - name: Smoke test through the ALB
+        if: vars.APP_HOST != ''
+        run: |
+          for i in $(seq 1 10); do
+            body=$(curl -fsS "https://${{ vars.APP_HOST }}/api/v1/info") && break || sleep 10
+          done
+          echo "$body"
+          echo "$body" | grep -q '"version":"${{ inputs.tag }}"'
+
+      - name: Deployment summary
+        if: always()
+        run: |
+          {
+            echo "### ${{ inputs.environment }}: \`${{ job.status }}\`"
+            echo "- image: \`${{ inputs.image }}@${{ inputs.digest }}\`"
+            echo "- release history:"
+            echo '```'
+            helm history "$RELEASE" -n "$NAMESPACE" --max 5 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,61 @@
+# Loki - SimpleScalable mode on EKS, chunks + index in S3 (TSDB).
+# Credentials come from EKS Pod Identity bound to the `loki` service account
+# (terraform/modules/observability). No access keys anywhere.
+deploymentMode: SimpleScalable
+
+serviceAccount:
+  create: true
+  name: loki
+
+loki:
+  auth_enabled: false      # single tenant; put X-Scope-OrgID per team if multi-tenant
+  commonConfig:
+    replication_factor: 3
+  schemaConfig:
+    configs:
+      - from: "2026-01-01"
+        store: tsdb
+        object_store: s3
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  storage:
+    type: s3
+    bucketNames:
+      chunks: LOKI_BUCKET     # replaced by scripts/install-platform.sh
+      ruler: LOKI_BUCKET
+      admin: LOKI_BUCKET
+    s3:
+      region: AWS_REGION
+  limits_config:
+    retention_period: 2160h   # 90 days (S3 lifecycle is the backstop)
+    ingestion_rate_mb: 10
+    ingestion_burst_size_mb: 20
+    max_query_lookback: 2160h
+  compactor:
+    retention_enabled: true
+    delete_request_store: s3
+
+write:
+  replicas: 3
+  persistence:
+    storageClass: gp3
+    size: 10Gi
+read:
+  replicas: 2
+backend:
+  replicas: 2
+  persistence:
+    storageClass: gp3
+    size: 10Gi
+
+gateway:
+  enabled: true
+
+minio:
+  enabled: false
+lokiCanary:
+  enabled: true
+test:
+  enabled: false

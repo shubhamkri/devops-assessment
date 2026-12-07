@@ -1,0 +1,11 @@
+{{ include "sample-app.fullname" . }} deployed to namespace {{ .Release.Namespace }} ({{ .Values.environment }}).
+
+Image: {{ include "sample-app.image" . }}
+
+{{- if .Values.ingress.enabled }}
+URL: http{{ if .Values.ingress.tls }}s{{ end }}://{{ .Values.ingress.host }}
+{{- else }}
+Local access:
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "sample-app.fullname" . }} 8080:{{ .Values.service.port }}
+  curl http://localhost:8080/api/v1/info
+{{- end }}
