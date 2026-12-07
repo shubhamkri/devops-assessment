@@ -18,7 +18,7 @@ FROM python:3.12-slim AS runtime
 ARG APP_VERSION=dev
 LABEL org.opencontainers.image.title="sample-app" \
       org.opencontainers.image.version="${APP_VERSION}" \
-      org.opencontainers.image.source="https://github.com/<your-user>/devops-assessment"
+      org.opencontainers.image.source="https://github.com/shubhamkri/devops-assessment"
 
 ENV PATH="/opt/venv/bin:$PATH" \
     PYTHONDONTWRITEBYTECODE=1 \

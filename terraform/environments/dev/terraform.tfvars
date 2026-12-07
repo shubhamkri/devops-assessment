@@ -1,7 +1,7 @@
 environment         = "dev"
 region              = "ap-south-1"
 allowed_account_ids = ["111111111111"] # replace with your AWS account ID
-github_org          = "your-github-user"
+github_org          = "shubhamkri"
 github_repo         = "devops-assessment"
 
 vpc_cidr           = "10.10.0.0/16"

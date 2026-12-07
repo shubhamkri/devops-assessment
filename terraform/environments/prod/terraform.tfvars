@@ -1,7 +1,7 @@
 environment         = "prod"
 region              = "ap-south-1"
 allowed_account_ids = ["111111111111"] # replace (ideally a separate prod account)
-github_org          = "your-github-user"
+github_org          = "shubhamkri"
 github_repo         = "devops-assessment"
 
 vpc_cidr           = "10.20.0.0/16"

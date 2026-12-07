@@ -36,7 +36,7 @@ spec:
           annotations:
             summary: "{{ $app }} 5xx error rate above {{ mulf .Values.metrics.prometheusRule.errorRateThreshold 100 }}%"
             description: "Error ratio is {{ "{{" }} $value | humanizePercentage {{ "}}" }} in {{ $ns }}."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#apphigherrorrate
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#apphigherrorrate
 
         - alert: AppHighLatencyP95
           expr: app:http_latency:p95_5m{service=~"{{ include "sample-app.fullname" . }}"} > {{ .Values.metrics.prometheusRule.latencyP95ThresholdSeconds }}
@@ -47,7 +47,7 @@ spec:
           annotations:
             summary: "{{ $app }} p95 latency above {{ .Values.metrics.prometheusRule.latencyP95ThresholdSeconds }}s"
             description: "p95 latency is {{ "{{" }} $value | humanizeDuration {{ "}}" }} in {{ $ns }}."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#apphighlatencyp95
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#apphighlatencyp95
 
         - alert: AppNoTraffic
           expr: absent(up{namespace="{{ $ns }}", service="{{ include "sample-app.fullname" . }}"} == 1)
@@ -58,7 +58,7 @@ spec:
           annotations:
             summary: "{{ $app }} has no healthy scrape targets"
             description: "Prometheus cannot scrape any {{ $app }} pod in {{ $ns }}."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#appnotraffic
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#appnotraffic
 
         - alert: AppReplicasBelowDesired
           expr: |
@@ -72,5 +72,5 @@ spec:
           annotations:
             summary: "{{ $app }} running fewer replicas than desired"
             description: "Available replicas have been below desired for 10 minutes."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#appreplicasbelowdesired
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#appreplicasbelowdesired
 {{- end }}
