@@ -1,5 +1,8 @@
 # DevOps Assessment: Production-Ready Platform on AWS
 
+[![CI](https://github.com/shubhamkri/devops-assessment/actions/workflows/ci.yml/badge.svg)](https://github.com/shubhamkri/devops-assessment/actions/workflows/ci.yml)
+[![Terraform](https://github.com/shubhamkri/devops-assessment/actions/workflows/terraform.yml/badge.svg)](https://github.com/shubhamkri/devops-assessment/actions/workflows/terraform.yml)
+
 This repository contains a containerised Python service and everything needed to run it in production on AWS:
 
 - the infrastructure, written as code with Terraform
@@ -277,6 +280,9 @@ AWS-native logs go to **CloudWatch**: EKS control-plane logs (including audit), 
 | `tflint` (recommended + AWS ruleset) | ✅ 0 issues |
 | Checkov (own code) | ✅ 248 passed, 0 failed, 7 justified skips |
 | `helm lint --strict` for local/dev/prod values | ✅ pass |
+| kubeconform (K8s 1.35 + CRD schemas) for dev/prod manifests | ✅ pass (CI) |
+| gitleaks over full git history | ✅ no leaks |
+| GitHub Actions on `main` | ✅ CI and Terraform static checks green. AWS-dependent jobs skip until AWS is bootstrapped |
 
 ## 12. Run it locally
 

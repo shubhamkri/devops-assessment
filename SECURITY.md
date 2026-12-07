@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 Please **do not open a public issue**. Use GitHub's
-[private vulnerability reporting](../../security/advisories/new) for this repository.
+[private vulnerability reporting](https://github.com/shubhamkri/devops-assessment/security/advisories/new) for this repository.
 We acknowledge reports within 2 business days.
 
 ## Controls in this repository
