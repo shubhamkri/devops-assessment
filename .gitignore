@@ -33,3 +33,4 @@ kubeconfig*
 .DS_Store
 .idea/
 .vscode/
+checkov.sarif

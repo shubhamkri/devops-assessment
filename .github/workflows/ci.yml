@@ -69,6 +69,8 @@ jobs:
           image-ref: sample-app:ci
           format: sarif
           output: trivy-image.sarif
+          severity: HIGH,CRITICAL   # report the same policy the build gate enforces
+          ignore-unfixed: true
           skip-setup-trivy: true
       - uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
         if: always()
