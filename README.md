@@ -248,7 +248,7 @@ AWS-native logs go to **CloudWatch**: EKS control-plane logs (including audit), 
 
 ## 9. Assumptions
 
-- The region is `ap-south-1`. Account IDs, domains, ACM certificate ARNs and the GitHub user (`your-github-user`, `111111111111`, `example.com`) are **placeholders**.
+- The region is `ap-south-1`. The AWS account ID (`111111111111`), domains (`example.com`) and ACM certificate / WAF / RDS ARNs in the tfvars and Helm values are **placeholders**; replace them with real values (Terraform outputs) before applying.
 - The design uses **one AWS account**, with environments isolated by VPC, cluster, KMS key and IAM. In a real organisation, dev and prod would be **separate accounts** under AWS Organizations with SCPs. The code supports this: each account runs its own bootstrap and `allowed_account_ids`.
 - An ACM certificate and a DNS record for the app host already exist. ExternalDNS and cert automation are out of scope.
 - The **prod** Kubernetes API is IP-restricted, so prod deploys run on a **self-hosted runner inside the VPC** (`RUNNER_LABEL`). Dev uses GitHub-hosted runners against an IAM-authenticated public endpoint.

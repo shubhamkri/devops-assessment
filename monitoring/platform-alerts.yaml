@@ -18,7 +18,7 @@ spec:
           annotations:
             summary: "{{ $labels.namespace }}/{{ $labels.pod }} ({{ $labels.container }}) was OOMKilled"
             description: "Raise the memory limit or investigate a leak."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#containeroomkilled
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#containeroomkilled
 
         - alert: NodeHighCPU
           expr: (1 - avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m]))) > 0.85
@@ -28,7 +28,7 @@ spec:
           annotations:
             summary: "Node {{ $labels.instance }} CPU above 85% for 15m"
             description: "Cluster may need more capacity; check HPA and node group max size."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#nodehighcpu
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#nodehighcpu
 
     - name: platform.logging
       rules:
@@ -40,4 +40,4 @@ spec:
           annotations:
             summary: "Loki is failing to ingest logs"
             description: "Logs may be missing; check Loki write pods and S3 access."
-            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#lokiingestionerrors
+            runbook_url: https://github.com/shubhamkri/devops-assessment/blob/main/docs/runbooks.md#lokiingestionerrors
