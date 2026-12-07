@@ -44,7 +44,7 @@ tf-apply: ## terraform apply the saved plan for ENV
 	terraform -chdir=$(STACK) apply tfplan
 
 checkov: ## IaC security scan
-	docker run --rm -v "$$PWD":/repo -w /repo bridgecrew/checkov:latest -d terraform --config-file .checkov.yaml --compact
+	docker run --rm -v "$$PWD":/repo -w /repo bridgecrew/checkov:3.4.14 -d terraform --config-file .checkov.yaml --compact
 
 platform: ## Install cluster add-ons on EKS for ENV
 	./scripts/install-platform.sh $(ENV)

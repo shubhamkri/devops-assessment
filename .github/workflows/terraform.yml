@@ -48,18 +48,16 @@ jobs:
         run: |
           tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
           tflint --recursive --config "$GITHUB_WORKSPACE/.tflint.hcl" --chdir terraform
+      # Pinned Checkov image: identical results locally (make checkov) and in CI
       - name: checkov (IaC security)
-        uses: bridgecrewio/checkov-action@99bb2caf247dfd9f03cf984373bc6043d4e32ebf # v12.1347.0
-        with:
-          directory: terraform
-          framework: terraform
-          config_file: .checkov.yaml
-          output_format: cli,sarif
-          output_file_path: console,checkov.sarif
+        run: |
+          docker run --rm -v "$PWD":/repo -w /repo bridgecrew/checkov:3.4.14 \
+            -d terraform --config-file .checkov.yaml --compact \
+            --output cli --output sarif --output-file-path console,results
       - uses: github/codeql-action/upload-sarif@38112626f97ac1fd7acf3df7ebca51f4677c1b38 # codeql-bundle-v2.27.6
-        if: always()
+        if: always() && hashFiles('results/results_sarif.sarif') != ''
         with:
-          sarif_file: checkov.sarif
+          sarif_file: results/results_sarif.sarif
           category: checkov
 
   plan:
