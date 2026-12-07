@@ -66,7 +66,11 @@ jobs:
     name: plan (${{ matrix.environment }})
     needs: static
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    # Skipped until AWS is bootstrapped (role ARN set as a repo variable)
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      vars.AWS_TERRAFORM_PLAN_ROLE_ARN != ''
     strategy:
       fail-fast: false
       matrix:
@@ -107,7 +111,9 @@ jobs:
   apply:
     name: apply (${{ matrix.environment }})
     needs: static
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      vars.AWS_TERRAFORM_APPLY_ROLE_ARN != ''
     runs-on: ubuntu-latest
     strategy:
       max-parallel: 1        # dev first, then prod

@@ -28,6 +28,8 @@ env:
 jobs:
   build:
     name: Build, push & sign
+    # Skipped (not failed) until the AWS bootstrap outputs are configured as repo variables
+    if: vars.AWS_ECR_PUSH_ROLE_ARN != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

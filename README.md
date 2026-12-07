@@ -111,6 +111,8 @@ Then put the outputs into the repository:
 | Repo **variables** | `AWS_REGION`, `AWS_TERRAFORM_PLAN_ROLE_ARN`, `AWS_TERRAFORM_APPLY_ROLE_ARN`, `AWS_ECR_PUSH_ROLE_ARN` |
 | **Environment** variables (`dev`, `prod`) | `AWS_DEPLOY_ROLE_ARN`, `EKS_CLUSTER_NAME`, `APP_HOST`, and `RUNNER_LABEL` (prod, self-hosted runner) |
 
+Until these variables exist, the AWS-dependent jobs (CD build/deploy, Terraform plan/apply) are **skipped** rather than failed, so the cloud-free checks (lint, tests, scans, `terraform validate`, Checkov) still gate every PR.
+
 Then run `scripts/configure-repo.sh <owner>/<repo>` to apply branch protection, environments and security features.
 
 No AWS keys are stored in GitHub. Everything above is a role ARN or a name.
