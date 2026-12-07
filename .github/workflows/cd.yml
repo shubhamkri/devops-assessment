@@ -1,0 +1,102 @@
+# Continuous Delivery: build once, sign, deploy the SAME digest dev -> prod.
+#
+#   main ──► build & push (ECR, immutable tag = git SHA) ──► sign (cosign keyless)
+#        ──► deploy dev (auto) ──► smoke test
+#        ──► deploy prod (manual approval in GitHub Environment) ──► smoke test
+#
+# Helm --rollback-on-failure rolls back automatically if pods never become ready.
+name: CD
+
+on:
+  push:
+    branches: [main]
+    paths: ["app/**", "helm/**", ".github/workflows/cd.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cd-main
+  cancel-in-progress: false
+
+env:
+  IMAGE_NAME: sample-app
+  RELEASE: sample-app
+  NAMESPACE: sample-app
+
+jobs:
+  build:
+    name: Build, push & sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # OIDC: AWS role + cosign keyless signing
+    outputs:
+      image: ${{ steps.meta.outputs.image }}
+      digest: ${{ steps.build.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
+        with:
+          role-to-assume: ${{ vars.AWS_ECR_PUSH_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@333ae0114d9847e582ad37cfaaab7995fef8d9df # v2.2.0
+
+      - id: meta
+        run: echo "image=${{ steps.ecr.outputs.registry }}/${IMAGE_NAME}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: app
+          push: true
+          tags: ${{ steps.meta.outputs.image }}:${{ github.sha }}
+          build-args: APP_VERSION=${{ github.sha }}
+          provenance: mode=max   # SLSA build provenance attestation
+          sbom: true             # SBOM attached to the image
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Scan pushed image
+        uses: aquasecurity/trivy-action@a9c7b0f06e461e9d4b4d1711f154ee024b8d7ab8 # v0.36.0
+        with:
+          image-ref: ${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}
+          severity: CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Sign image (keyless, identity = this workflow)
+        run: cosign sign --yes "${{ steps.meta.outputs.image }}@${{ steps.build.outputs.digest }}"
+
+  deploy-dev:
+    name: Deploy dev
+    needs: build
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: dev
+      image: ${{ needs.build.outputs.image }}
+      digest: ${{ needs.build.outputs.digest }}
+      tag: ${{ github.sha }}
+    permissions:
+      contents: read
+      id-token: write
+
+  deploy-prod:
+    name: Deploy prod
+    needs: [build, deploy-dev]
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+      image: ${{ needs.build.outputs.image }}
+      digest: ${{ needs.build.outputs.digest }}
+      tag: ${{ github.sha }}
+    permissions:
+      contents: read
+      id-token: write

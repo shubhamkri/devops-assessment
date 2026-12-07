@@ -1,0 +1,144 @@
+# Default values (safe for any environment). Env overrides live in
+# values-dev.yaml / values-prod.yaml.
+
+replicaCount: 2
+
+image:
+  repository: sample-app
+  tag: ""          # defaults to .Chart.AppVersion
+  digest: ""       # when set (CI does this), image is pinned by digest
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+nameOverride: ""
+fullnameOverride: ""
+
+environment: dev
+logLevel: INFO
+
+serviceAccount:
+  create: true
+  name: ""
+  annotations: {}
+  # The app itself needs no AWS API access, so no token is mounted.
+  automountToken: false
+
+podAnnotations: {}
+podLabels: {}
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  privileged: false
+  capabilities:
+    drop: ["ALL"]
+
+containerPort: 8080
+
+service:
+  type: ClusterIP
+  port: 80
+
+ingress:
+  enabled: false
+  className: alb
+  host: ""
+  annotations: {}
+  tls: false
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    memory: 256Mi   # no CPU limit: avoids CFS throttling, requests guarantee share
+
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 10
+  targetCPUUtilizationPercentage: 70
+  targetMemoryUtilizationPercentage: 80
+
+podDisruptionBudget:
+  enabled: true
+  maxUnavailable: 1
+
+strategy:
+  type: RollingUpdate
+  rollingUpdate:
+    maxSurge: 25%
+    maxUnavailable: 0   # never drop below desired capacity during a rollout
+
+terminationGracePeriodSeconds: 30
+# Give the ALB time to deregister the pod before the process stops
+preStopSleepSeconds: 10
+
+probes:
+  startup:
+    path: /healthz
+    periodSeconds: 5
+    failureThreshold: 12
+  liveness:
+    path: /healthz
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    path: /readyz
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+# Spread replicas across zones and nodes
+topologySpread:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []
+affinity: {}
+
+# Plain (non-secret) configuration
+config:
+  DB_PORT: "5432"
+
+database:
+  host: ""   # RDS endpoint from Terraform output
+
+# Pull DB credentials from AWS Secrets Manager (External Secrets Operator)
+externalSecret:
+  enabled: false
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: aws-secrets-manager
+  remoteKey: ""   # Secrets Manager secret name/ARN (rds_secret_arn output)
+
+networkPolicy:
+  enabled: true
+  # Who may reach the pod on the app port (ALB uses pod IPs from the VPC)
+  ingressCIDRs: []
+  # Namespaces allowed to scrape metrics
+  monitoringNamespace: monitoring
+  # Where the app may connect to besides DNS (e.g. RDS subnets)
+  egressCIDRs: []
+  egressPorts: [5432]
+
+metrics:
+  serviceMonitor:
+    enabled: true
+    interval: 30s
+    labels: {}
+  prometheusRule:
+    enabled: true
+    labels: {}
+    errorRateThreshold: 0.05     # 5% of requests returning 5xx
+    latencyP95ThresholdSeconds: 0.5

@@ -1,0 +1,26 @@
+# Namespaces with Pod Security Admission labels.
+# `restricted` = non-root, no privilege escalation, seccomp, dropped caps.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: sample-app
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+  labels:
+    # node-exporter / Alloy need host access
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: baseline
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-secrets
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

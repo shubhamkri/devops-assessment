@@ -1,0 +1,76 @@
+{{- if .Values.metrics.prometheusRule.enabled }}
+{{- $app := include "sample-app.name" . }}
+{{- $ns := .Release.Namespace }}
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: {{ include "sample-app.fullname" . }}
+  labels:
+    {{- include "sample-app.labels" . | nindent 4 }}
+    {{- with .Values.metrics.prometheusRule.labels }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  groups:
+    - name: {{ $app }}.rules
+      rules:
+        # Recording rules keep dashboards and alerts cheap to evaluate
+        - record: app:http_requests:rate5m
+          expr: sum by (namespace, service) (rate(http_requests_total{namespace="{{ $ns }}"}[5m]))
+        - record: app:http_errors:ratio_rate5m
+          expr: |
+            sum by (namespace, service) (rate(http_requests_total{namespace="{{ $ns }}",status=~"5.."}[5m]))
+            /
+            sum by (namespace, service) (rate(http_requests_total{namespace="{{ $ns }}"}[5m]))
+        - record: app:http_latency:p95_5m
+          expr: histogram_quantile(0.95, sum by (namespace, service, le) (rate(http_request_duration_seconds_bucket{namespace="{{ $ns }}"}[5m])))
+
+    - name: {{ $app }}.alerts
+      rules:
+        - alert: AppHighErrorRate
+          expr: app:http_errors:ratio_rate5m{service=~"{{ include "sample-app.fullname" . }}"} > {{ .Values.metrics.prometheusRule.errorRateThreshold }}
+          for: 5m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "{{ $app }} 5xx error rate above {{ mulf .Values.metrics.prometheusRule.errorRateThreshold 100 }}%"
+            description: "Error ratio is {{ "{{" }} $value | humanizePercentage {{ "}}" }} in {{ $ns }}."
+            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#apphigherrorrate
+
+        - alert: AppHighLatencyP95
+          expr: app:http_latency:p95_5m{service=~"{{ include "sample-app.fullname" . }}"} > {{ .Values.metrics.prometheusRule.latencyP95ThresholdSeconds }}
+          for: 10m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "{{ $app }} p95 latency above {{ .Values.metrics.prometheusRule.latencyP95ThresholdSeconds }}s"
+            description: "p95 latency is {{ "{{" }} $value | humanizeDuration {{ "}}" }} in {{ $ns }}."
+            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#apphighlatencyp95
+
+        - alert: AppNoTraffic
+          expr: absent(up{namespace="{{ $ns }}", service="{{ include "sample-app.fullname" . }}"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            team: platform
+          annotations:
+            summary: "{{ $app }} has no healthy scrape targets"
+            description: "Prometheus cannot scrape any {{ $app }} pod in {{ $ns }}."
+            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#appnotraffic
+
+        - alert: AppReplicasBelowDesired
+          expr: |
+            kube_deployment_status_replicas_available{namespace="{{ $ns }}", deployment="{{ include "sample-app.fullname" . }}"}
+            <
+            kube_deployment_spec_replicas{namespace="{{ $ns }}", deployment="{{ include "sample-app.fullname" . }}"}
+          for: 10m
+          labels:
+            severity: warning
+            team: platform
+          annotations:
+            summary: "{{ $app }} running fewer replicas than desired"
+            description: "Available replicas have been below desired for 10 minutes."
+            runbook_url: https://github.com/your-github-user/devops-assessment/blob/main/docs/runbooks.md#appreplicasbelowdesired
+{{- end }}

@@ -1,0 +1,10 @@
+clusterName: CLUSTER_NAME
+region: AWS_REGION
+vpcId: VPC_ID
+replicaCount: 2
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller   # bound to an IAM role via Pod Identity
+enableServiceMutatorWebhook: false
+podDisruptionBudget:
+  maxUnavailable: 1

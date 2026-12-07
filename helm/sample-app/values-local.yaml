@@ -1,0 +1,14 @@
+# kind cluster: image loaded with `kind load`, no ALB / Secrets Manager.
+environment: local
+logLevel: DEBUG
+image:
+  repository: sample-app
+  tag: local
+  pullPolicy: Never
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 3
+ingress:
+  enabled: false
+externalSecret:
+  enabled: false

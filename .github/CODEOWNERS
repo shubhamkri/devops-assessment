@@ -1,0 +1,6 @@
+# Every change needs review from the owning team (enforced by branch protection).
+*                       @your-github-user
+/terraform/             @your-github-user
+/.github/workflows/     @your-github-user
+/helm/                  @your-github-user
+/monitoring/            @your-github-user

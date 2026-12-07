@@ -1,0 +1,19 @@
+# Overrides for a laptop kind cluster: no PVCs, single replicas, no Slack.
+prometheus:
+  prometheusSpec:
+    replicas: 1
+    retention: 2d
+    retentionSize: ""
+    externalLabels:
+      cluster: kind-local
+    resources:
+      requests: { cpu: 100m, memory: 512Mi }
+      limits: { memory: 1Gi }
+    storageSpec: {}
+alertmanager:
+  alertmanagerSpec:
+    replicas: 1
+    storage: {}
+grafana:
+  persistence:
+    enabled: false
